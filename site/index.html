@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AES-128 Test Tool (Hex)</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 12px}
+    textarea,input{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;margin:6px 0 14px;padding:10px}
+    button{padding:8px 14px;margin-right:10px}
+    .row{margin-bottom:8px}
+    .ok{color:#0a7a2f}
+    .err{color:#b00020}
+    .hint{color:#555;font-size:0.95em}
+    code{font-family:ui-monospace,Consolas,monospace}
+  </style>
+</head>
+<body>
+  <h1>AES-128 (ECB / NoPadding) — Hex Test Tool</h1>
+  <div class="hint">
+    Key must be <b>16 bytes</b> (= 32 hex chars). Plain/Cipher must be a <b>multiple of 16 bytes</b> (= 32 hex chars per block).
+  </div>
+
+  <div class="row">
+    <label><b>Key (hex, 16 bytes)</b></label>
+    <input id="keyHex" placeholder="e.g. 2b7e151628aed2a6abf7158809cf4f3c">
+  </div>
+
+  <div class="row">
+    <label><b>Plaintext (hex)</b></label>
+    <textarea id="plainHex" rows="3" placeholder="e.g. 00112233445566778899aabbccddeeff"></textarea>
+  </div>
+
+  <div class="row">
+    <label><b>Ciphertext (hex)</b></label>
+    <textarea id="cipherHex" rows="3" placeholder="Result shows here"></textarea>
+  </div>
+
+  <div class="row">
+    <button id="encBtn">Encrypt (Plain → Cipher)</button>
+    <button id="decBtn">Decrypt (Cipher → Plain)</button>
+    <button id="swapBtn">Swap Plain/Cipher</button>
+    <button id="clearBtn">Clear</button>
+  </div>
+
+  <div id="status" class="hint"></div>
+
+  <script src="./crypto-js.min.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function cleanHex(s){
+      return (s||"").replace(/[^0-9a-fA-F]/g,"").toLowerCase();
+    }
+    function requireLen(name, hex, bytesExact){
+      if(hex.length !== bytesExact*2) throw new Error(`${name} must be exactly ${bytesExact} bytes (${bytesExact*2} hex chars).`);
+    }
+    function requireBlockMultiple(name, hex){
+      if(hex.length === 0) throw new Error(`${name} is empty.`);
+      if(hex.length % 32 !== 0) throw new Error(`${name} length must be a multiple of 16 bytes (32 hex chars).`);
+    }
+    function setStatus(msg, isErr){
+      const el = $("status");
+      el.textContent = msg;
+      el.className = isErr ? "err" : "ok";
+    }
+
+    function getKeyWordArray(){
+      const keyHex = cleanHex($("keyHex").value);
+      requireLen("Key", keyHex, 16);
+      return CryptoJS.enc.Hex.parse(keyHex);
+    }
+
+    function encryptHex(){
+      const key = getKeyWordArray();
+      const plainHex = cleanHex($("plainHex").value);
+      requireBlockMultiple("Plaintext", plainHex);
+
+      const plaintext = CryptoJS.enc.Hex.parse(plainHex);
+      const enc = CryptoJS.AES.encrypt(plaintext, key, {
+        mode: CryptoJS.mode.ECB,
+        padding: CryptoJS.pad.NoPadding
+      });
+      $("cipherHex").value = enc.ciphertext.toString(CryptoJS.enc.Hex);
+      setStatus("Encryption OK", false);
+    }
+
+    function decryptHex(){
+      const key = getKeyWordArray();
+      const cipherHex = cleanHex($("cipherHex").value);
+      requireBlockMultiple("Ciphertext", cipherHex);
+
+      const ciphertext = CryptoJS.enc.Hex.parse(cipherHex);
+      const dec = CryptoJS.AES.decrypt({ciphertext}, key, {
+        mode: CryptoJS.mode.ECB,
+        padding: CryptoJS.pad.NoPadding
+      });
+      $("plainHex").value = dec.toString(CryptoJS.enc.Hex);
+      setStatus("Decryption OK", false);
+    }
+
+    $("encBtn").onclick = () => { try { setStatus("", false); encryptHex(); } catch(e){ setStatus("Error: "+e.message, true); } };
+    $("decBtn").onclick = () => { try { setStatus("", false); decryptHex(); } catch(e){ setStatus("Error: "+e.message, true); } };
+    $("swapBtn").onclick = () => {
+      const a = $("plainHex").value; $("plainHex").value = $("cipherHex").value; $("cipherHex").value = a;
+      setStatus("Swapped.", false);
+    };
+    $("clearBtn").onclick = () => {
+      $("plainHex").value = ""; $("cipherHex").value = ""; setStatus("Cleared.", false);
+    };
+  </script>
+</body>
+</html>
+
